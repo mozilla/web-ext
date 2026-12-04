@@ -57,7 +57,7 @@
   ],
   "dependencies": {
     "@babel/runtime": "8.1.3",
-    "@devicefarmer/adbkit": "4.2.0",
+    "@devicefarmer/adbkit": "4.2.1",
     "addons-linter": "10.16.0",
     "camelcase": "10.0.0",
     "chrome-launcher": "1.2.3",
