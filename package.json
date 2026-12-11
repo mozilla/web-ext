@@ -38,7 +38,7 @@
   "homepage": "https://github.com/mozilla/web-ext",
   "repository": {
     "type": "git",
-    "url": "git://github.com/mozilla/web-ext.git"
+    "url": "git+https://github.com/mozilla/web-ext.git"
   },
   "bugs": {
     "url": "http://github.com/mozilla/web-ext/issues"
