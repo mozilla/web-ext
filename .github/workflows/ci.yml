@@ -1,0 +1,122 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  release:
+    types: [published]
+
+permissions: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    # Only the Node version used to release the package (22) should block a
+    # release. Failures on the other versions are informational.
+    continue-on-error: ${{ matrix.node-version != 22 }}
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [22, 24, 25]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          NODE_ENV: test
+      # Node 22 only: prettier, unit tests with coverage and audit.
+      - name: Prettier
+        if: matrix.node-version == 22
+        run: npm run prettier-ci
+      - name: Linting checks and unit tests with coverage
+        if: matrix.node-version == 22
+        run: npm run test-coverage
+      - name: Linting checks and unit tests
+        if: matrix.node-version != 22
+        run: npm run test
+      - name: Upload coverage to Codecov
+        if: matrix.node-version == 22
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          files: coverage/lcov.info
+          token: ${{ secrets.CODECOV_TOKEN }}
+      # See #1082 for rationale. Setting the configured python to /bin/false
+      # forces the production mode tests to fail if any dependency is a binary
+      # dependency built using node-gyp.
+      - name: Functional tests (production mode)
+        run: npm run test-functional
+        env:
+          NODE_GYP_FORCE_PYTHON: /bin/false
+          TEST_PRODUCTION_MODE: 1
+          MOCHA_TIMEOUT: 30000
+      # See #1639 for rationale.
+      - name: Functional tests (legacy bundling)
+        if: matrix.node-version == 22
+        run: npm run test-functional
+        env:
+          TEST_PRODUCTION_MODE: 1
+          TEST_LEGACY_BUNDLING: 1
+          MOCHA_TIMEOUT: 30000
+      - name: Audit dependencies
+        if: matrix.node-version == 22
+        run: npm run audit-deps
+
+  test-windows:
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          NODE_ENV: test
+      - run: npm run test
+      - run: npm run test-functional
+        env:
+          NODE_GYP_FORCE_PYTHON: /bin/false
+          TEST_PRODUCTION_MODE: 1
+          CI_RETRY_ONCE: y
+          MOCHA_TIMEOUT: 30000
+
+  publish:
+    # Publish to npm (using trusted publishing) when a release is published.
+    # This replaces the CircleCI `release-tag` job, which ran on tags.
+    if: github.event_name == 'release'
+    needs: [test, test-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false # never use caching in release builds
+      # TODO: remove this step below when we switch to Node 24.
+      - run: npm install -g npm@11 # trusted publishing requires npm >= 11.5.1
+      - run: npm ci
+      - run: npm run build
+        env:
+          NODE_ENV: production
+      - run: npm publish
