@@ -11,6 +11,6 @@ permissions:
 
 jobs:
   sbom:
-    uses: mozilla/ssdlc-actions/.github/workflows/ssdlc-sbom.yml@5e1ea380f75b02891de776dcc00e74ad7cfeca9c # v1.3
+    uses: mozilla/ssdlc-actions/.github/workflows/ssdlc-sbom.yml@474fe947e3c14267272d449c41190d6d515c0aff # v1.4
     with:
       sbom_name: ${{ github.event.release.tag_name || github.sha }}
