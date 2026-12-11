@@ -7,6 +7,14 @@
     // glob >=13.0.5 <=14.0.5 via @babel/cli, @babel/register, babel-plugin-istanbul, git-rev-sync, mocha, nyc
     "https://github.com/advisories/GHSA-qxr8-q827-836c",
     // minimatch >=7.4.0 <=11.0.7 via @babel/cli, @eslint/eslintrc, addons-linter, babel-plugin-istanbul, eslint-plugin-import, eslint, git-rev-sync, mocha, multimatch, nyc
-    "https://github.com/advisories/GHSA-c859-jr93-m5j4"
+    "https://github.com/advisories/GHSA-c859-jr93-m5j4",
+    // glob <=14.0.5 via @babel/cli, @babel/register, babel-plugin-istanbul, git-rev-sync, mocha, nyc
+    "https://github.com/advisories/GHSA-c6wh-w8c3-cv3g",
+    // minimatch >=11.0.6 <=11.0.9 via @babel/cli, @eslint/eslintrc, addons-linter, babel-plugin-istanbul, eslint-plugin-import, eslint, git-rev-sync, mocha, multimatch, nyc
+    "https://github.com/advisories/GHSA-3924-r96c-gp9w",
+    // css-what <8.1.0 via addons-linter (cheerio)
+    "https://github.com/advisories/GHSA-4x64-245j-54h4",
+    "https://github.com/advisories/GHSA-2xp8-p559-r942",
+    "https://github.com/advisories/GHSA-9j36-46c5-8qff"
   ]
 }
