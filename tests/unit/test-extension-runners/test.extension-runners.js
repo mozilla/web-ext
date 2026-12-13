@@ -10,7 +10,16 @@ import {
   defaultReloadStrategy,
   MultiExtensionRunner,
 } from '../../../src/extension-runners/index.js';
-import { createFakeStdin, FakeExtensionRunner } from '../helpers.js';
+import { FirefoxDesktopExtensionRunner } from '../../../src/extension-runners/firefox-desktop.js';
+import { WebExtError } from '../../../src/errors.js';
+import {
+  basicManifest,
+  createFakeStdin,
+  FakeExtensionRunner,
+  getFakeFirefox,
+  getFakeRemoteFirefox,
+  StubChildProcess,
+} from '../helpers.js';
 import { consoleStream } from '../../../src/util/logger.js';
 
 function createFakeExtensionRunner({ params = {}, overriddenMethods = {} }) {
@@ -306,6 +315,74 @@ describe('util/extension-runners', () => {
       assert.ok(
         capturedMessages.some(
           (msg) => msg.includes('[error]') && msg.includes('reload error 1'),
+        ),
+      );
+    });
+
+    it('logs reload errors returned by FirefoxDesktopExtensionRunner', async () => {
+      const sourceDir = '/fake/sourceDir';
+      const remoteFirefox = getFakeRemoteFirefox({
+        installTemporaryAddon: sinon.spy(() =>
+          Promise.resolve({ addon: { id: 'some-addon@test-suite' } }),
+        ),
+        reloadAddon: sinon.spy(() =>
+          Promise.reject(
+            new WebExtError(
+              'Remote Firefox: addonRequest() error: SyntaxError: JSON.parse',
+            ),
+          ),
+        ),
+      });
+      const firefoxRunner = new FirefoxDesktopExtensionRunner({
+        extensions: [{ sourceDir, manifestData: basicManifest }],
+        keepProfileChanges: false,
+        browserConsole: false,
+        firefoxBinary: 'firefox',
+        preInstall: false,
+        firefoxApp: getFakeFirefox({
+          run: sinon.spy(() =>
+            Promise.resolve({
+              debuggerPort: 6008,
+              firefox: new StubChildProcess(),
+            }),
+          ),
+        }),
+        firefoxClient: () => Promise.resolve(remoteFirefox),
+      });
+
+      const runnerInstance = new MultiExtensionRunner({
+        runners: [firefoxRunner],
+      });
+      await runnerInstance.run();
+
+      consoleStream.flushCapturedLogs();
+      const byDirRes =
+        await runnerInstance.reloadExtensionBySourceDir(sourceDir);
+      assert.equal(byDirRes.length, 1);
+      assert.instanceOf(byDirRes[0].reloadError, WebExtError);
+      assert.ok(
+        consoleStream.capturedMessages.some(
+          (msg) =>
+            msg.includes('[error]') &&
+            msg.includes(
+              `Error occurred while reloading "${sourceDir}" on "Firefox Desktop"`,
+            ) &&
+            msg.includes('SyntaxError: JSON.parse'),
+        ),
+      );
+
+      consoleStream.flushCapturedLogs();
+      const allRes = await runnerInstance.reloadAllExtensions();
+      assert.equal(allRes.length, 1);
+      assert.instanceOf(allRes[0].reloadError, WebExtError);
+      assert.ok(
+        consoleStream.capturedMessages.some(
+          (msg) =>
+            msg.includes('[error]') &&
+            msg.includes(
+              'Error occurred while reloading on "Firefox Desktop"',
+            ) &&
+            msg.includes('SyntaxError: JSON.parse'),
         ),
       );
     });
