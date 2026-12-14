@@ -1,6 +1,6 @@
 # web-ext
 
-[![codecov](https://codecov.io/gh/mozilla/web-ext/branch/master/graph/badge.svg)](https://codecov.io/gh/mozilla/web-ext)
+[![codecov](https://codecov.io/gh/mozilla/web-ext/branch/main/graph/badge.svg)](https://codecov.io/gh/mozilla/web-ext)
 [![npm version](https://badge.fury.io/js/web-ext.svg)](https://badge.fury.io/js/web-ext)
 
 This is a command line tool to help build, run, and test
