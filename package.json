@@ -33,7 +33,7 @@
     "gen-contributing-toc": "npx doctoc CONTRIBUTING.md",
     "prettier": "prettier --write '**'",
     "prettier-ci": "prettier --list-different '**' || (echo '\n\nThis failure means you did not run `npm run prettier-dev` before committing\n\n' && exit 1)",
-    "prettier-dev": "pretty-quick --branch master"
+    "prettier-dev": "pretty-quick --branch main"
   },
   "homepage": "https://github.com/mozilla/web-ext",
   "repository": {

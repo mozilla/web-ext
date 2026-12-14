@@ -272,7 +272,7 @@ If you want to use scopes then it would look more like:
 
 To release a new version of `web-ext`, follow these steps:
 
-- Pull from master to make sure you're up to date.
+- Pull from main to make sure you're up to date.
 - Bump the version in `package.json`.
 - Commit and push the version change
   (or create and merge a pull request for it).
@@ -302,6 +302,6 @@ The schedule is flexible, if a release is due to happen close to a Firefox relea
 
 # Documentation
 
-If the issue you're working on involves changing any of the headings in this document [CONTRIBUTING.md](https://github.com/mozilla/web-ext/blob/master/CONTRIBUTING.md),
+If the issue you're working on involves changing any of the headings in this document [CONTRIBUTING.md](https://github.com/mozilla/web-ext/blob/main/CONTRIBUTING.md),
 before making a commit and submitting a pull request, please remember to update the table of contents.
 To update the TOC, run the command `npm run gen-contributing-toc` from your root directory and you will auto generate a new TOC.
