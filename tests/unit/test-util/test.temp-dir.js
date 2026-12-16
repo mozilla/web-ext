@@ -39,6 +39,22 @@ describe('util.withTempDir', () => {
 });
 
 describe('util.TempDir', () => {
+  it('preserves the original error when cleanup fails', async () => {
+    const tmp = new TempDir();
+    const originalError = new Error('test assertion failed');
+    const cleanupError = Object.assign(new Error('directory is busy'), {
+      code: 'EBUSY',
+    });
+    const remove = sinon.stub(tmp, 'remove').rejects(cleanupError);
+
+    const error = await tmp
+      .errorHandler()(originalError)
+      .catch((error) => error);
+
+    assert.strictEqual(error, originalError);
+    sinon.assert.calledOnce(remove);
+  });
+
   it('requires you to create the directory before accessing path()', () => {
     const tmp = new TempDir();
     assert.throws(() => tmp.path(), /cannot access path.* before.* create/);

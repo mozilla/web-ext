@@ -103,7 +103,11 @@ export class TempDir {
    */
   errorHandler() {
     return async (error) => {
-      await this.remove();
+      try {
+        await this.remove();
+      } catch (cleanupError) {
+        log.warn(`Could not remove temporary directory: ${cleanupError}`);
+      }
       throw error;
     };
   }
