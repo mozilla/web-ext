@@ -291,6 +291,56 @@ describe('util.submit-addon', () => {
     });
   });
 
+  describe('JwtApiAuth', () => {
+    let clock;
+
+    beforeEach(() => {
+      clock = sinon.useFakeTimers({ now: 1000000 });
+    });
+
+    afterEach(() => {
+      clock.restore();
+    });
+
+    it('reuses cached JWT until the refresh leeway window', async () => {
+      const auth = new JwtApiAuth({
+        apiKey: 'fake-api-key',
+        apiSecret: '1234abcd',
+      });
+      const signSpy = sinon.spy(auth, 'signJWT');
+
+      const firstHeader = await auth.getAuthHeader();
+      // Advance 4m44s (284s) - still outside the 15s leeway before 300s expiry.
+      clock.tick(284 * 1000);
+      const reusedHeader = await auth.getAuthHeader();
+
+      assert.equal(reusedHeader, firstHeader);
+      sinon.assert.calledOnce(signSpy);
+
+      // Advance 1s more to 285s (exactly 15s before expiry) -> refreshes JWT.
+      clock.tick(1000);
+      const refreshedHeader = await auth.getAuthHeader();
+
+      sinon.assert.calledTwice(signSpy);
+      assert.notEqual(refreshedHeader, firstHeader);
+    });
+
+    it('does not cache failed signJWT attempts', async () => {
+      const auth = new JwtApiAuth({
+        apiKey: 'fake-api-key',
+        apiSecret: '1234abcd',
+      });
+      const signStub = sinon.stub(auth, 'signJWT');
+      signStub.onFirstCall().rejects(new Error('signing failed'));
+      signStub.onSecondCall().resolves('fresh-token');
+
+      await assert.isRejected(auth.getAuthHeader(), 'signing failed');
+      const header = await auth.getAuthHeader();
+      assert.equal(header, 'JWT fresh-token');
+      sinon.assert.calledTwice(signStub);
+    });
+  });
+
   describe('Client', () => {
     const baseUrl = new URL(AMO_BASE_URL);
 
@@ -1023,6 +1073,89 @@ describe('util.submit-addon', () => {
         ]);
         const fileUrl = await client.waitForApproval(addonId, versionId);
         assert.equal(fileUrl, url);
+      });
+    });
+
+    describe('waitRetry exponential backoff', () => {
+      let clock;
+
+      beforeEach(() => {
+        clock = sinon.useFakeTimers({
+          now: 1000000,
+          toFake: ['setTimeout', 'clearTimeout', 'Date'],
+        });
+      });
+
+      afterEach(() => {
+        clock.restore();
+      });
+
+      it('backs off exponentially and caps at maxCheckInterval for validation', async () => {
+        const client = new Client({
+          ...clientDefaults,
+          validationCheckInterval: 1000,
+          validationCheckTimeout: 300000,
+        });
+        const uploadUuid = '@backoff-guid';
+        const pollTimes = [];
+        const fetchJsonStub = sinon.stub(client, 'fetchJson');
+
+        let callCount = 0;
+        fetchJsonStub.callsFake(async () => {
+          callCount += 1;
+          pollTimes.push(Date.now());
+          if (callCount < 8) {
+            return {};
+          }
+          return { processed: true, valid: true, uuid: uploadUuid };
+        });
+
+        const promise = client.waitForValidation(uploadUuid);
+        for (const delay of [1000, 2000, 4000, 8000, 16000, 30000, 30000]) {
+          await clock.tickAsync(delay);
+        }
+        const result = await promise;
+
+        assert.equal(result, uploadUuid);
+        assert.deepEqual(
+          pollTimes.map((t) => t - 1000000),
+          [0, 1000, 3000, 7000, 15000, 31000, 61000, 91000],
+        );
+      });
+
+      it('backs off exponentially for approval polling', async () => {
+        const client = new Client({
+          ...clientDefaults,
+          approvalCheckInterval: 1000,
+          approvalCheckTimeout: 900000,
+        });
+        const addonId = '@backoff-addon';
+        const versionId = 1;
+        const pollTimes = [];
+        const fileUrl = new URL('file/download/url', baseUrl);
+        const fetchJsonStub = sinon.stub(client, 'fetchJson');
+
+        let callCount = 0;
+        fetchJsonStub.callsFake(async () => {
+          callCount += 1;
+          pollTimes.push(Date.now());
+          if (callCount < 4) {
+            return {};
+          }
+          return { file: { status: 'public', url: fileUrl.href } };
+        });
+
+        const promise = client.waitForApproval(addonId, versionId);
+        for (const delay of [1000, 2000, 4000]) {
+          await clock.tickAsync(delay);
+        }
+        const result = await promise;
+
+        assert.equal(result, fileUrl.href);
+        assert.deepEqual(
+          pollTimes.map((t) => t - 1000000),
+          [0, 1000, 3000, 7000],
+        );
       });
     });
 
