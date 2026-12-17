@@ -135,7 +135,7 @@ export async function defaultPackageCreator(
     filter: (...args) => fileFilter.wantFile(...args),
   });
 
-  let filenameTemplate = filename;
+  let templateData = manifestData;
 
   let { default_locale } = manifestData;
   if (default_locale) {
@@ -152,11 +152,11 @@ export async function defaultPackageCreator(
       manifestData,
     });
     // allow for a localized `{name}`, without mutating `manifestData`
-    filenameTemplate = filenameTemplate.replace(/{name}/g, extensionName);
+    templateData = { ...manifestData, name: extensionName };
   }
 
   const packageName = safeFileName(
-    getPackageNameFromTemplate(filenameTemplate, manifestData),
+    getPackageNameFromTemplate(filename, templateData),
   );
   const extensionPath = path.join(artifactsDir, packageName);
 
