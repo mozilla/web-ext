@@ -4,6 +4,7 @@ import defaultBuilder from './build.js';
 import { isErrorWithCode, UsageError, WebExtError } from '../errors.js';
 import { prepareArtifactsDir } from '../util/artifacts.js';
 import { AMO_BASE_URL } from '../util/constants.js';
+import { createFileFilter as defaultFileFilterCreator } from '../util/file-filter.js';
 import { createLogger } from '../util/logger.js';
 import getValidatedManifest, { getManifestId } from '../util/manifest.js';
 import {
@@ -40,6 +41,7 @@ export default function sign(
     preValidatedManifest,
     submitAddon = defaultSubmitAddonSigner,
     asyncFsReadFile = defaultAsyncFsReadFile,
+    createFileFilter = defaultFileFilterCreator,
   } = {},
 ) {
   return withTempDir(async function (tmpDir) {
@@ -55,10 +57,16 @@ export default function sign(
       manifestData = await getValidatedManifest(sourceDir);
     }
 
+    const fileFilter = createFileFilter({
+      sourceDir,
+      artifactsDir,
+      ignoreFiles,
+    });
+
     const [buildResult, idFromSourceDir] = await Promise.all([
       build(
         { sourceDir, ignoreFiles, artifactsDir: tmpDir.path() },
-        { manifestData, showReadyMessage: false },
+        { manifestData, fileFilter, showReadyMessage: false },
       ),
       getIdFromFile(savedIdPath),
     ]);

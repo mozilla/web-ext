@@ -3,6 +3,7 @@ import { promisify } from 'util';
 import fs from 'fs/promises';
 
 import copyDir from 'copy-dir';
+import JSZip from 'jszip';
 import { describe, it } from 'mocha';
 import { assert } from 'chai';
 import * as sinon from 'sinon';
@@ -114,6 +115,41 @@ describe('sign', () => {
           });
       },
     ));
+
+  it('ignores artifactsDir inside sourceDir when building for sign', () =>
+    withTempDir(async (tmpDir) => {
+      const stubs = getStubs();
+      const sourceDir = path.join(tmpDir.path(), 'source-dir');
+      const artifactsDir = path.join(sourceDir, 'web-ext-artifacts');
+      await promisify(copyDir)(fixturePath('minimal-web-ext'), sourceDir);
+      await fs.mkdir(path.join(artifactsDir, 'unpacked'), { recursive: true });
+      await fs.writeFile(path.join(artifactsDir, 'chrome-build.crx'), 'crx');
+      await fs.writeFile(
+        path.join(artifactsDir, 'unpacked', 'extra.js'),
+        'console.log(1);',
+      );
+
+      let packagedFiles = [];
+      const submitAddon = sinon.spy(async ({ xpiPath }) => {
+        const zip = await JSZip.loadAsync(await fs.readFile(xpiPath));
+        packagedFiles = Object.keys(zip.files);
+        return stubs.signingResult;
+      });
+
+      await completeSignCommand(
+        {
+          sourceDir,
+          artifactsDir,
+          channel: 'listed',
+          ...stubs.signingConfig,
+        },
+        { submitAddon },
+      );
+
+      assert.include(packagedFiles, 'manifest.json');
+      assert.notInclude(packagedFiles, 'web-ext-artifacts/chrome-build.crx');
+      assert.notInclude(packagedFiles, 'web-ext-artifacts/unpacked/extra.js');
+    }));
 
   it('defaults the AMO base URL when it is not passed in', () =>
     withTempDir(async (tmpDir) => {
