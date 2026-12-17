@@ -122,6 +122,41 @@ describe('build', () => {
     );
   });
 
+  for (const [localizedName, expectedName] of [
+    ['Cash $& App', 'cash_app'],
+    ['My {foo} App', 'my_foo_app'],
+  ]) {
+    it(`uses the localized name "${localizedName}" literally`, () =>
+      withTempDir(async (tmpDir) => {
+        const sourceDir = path.join(tmpDir.path(), 'src');
+        await fs.mkdir(path.join(sourceDir, '_locales', 'en'), {
+          recursive: true,
+        });
+        await fs.writeFile(
+          path.join(sourceDir, 'manifest.json'),
+          JSON.stringify({
+            manifest_version: 2,
+            name: '__MSG_appName__',
+            version: '1.0',
+            default_locale: 'en',
+          }),
+        );
+        await fs.writeFile(
+          path.join(sourceDir, '_locales', 'en', 'messages.json'),
+          JSON.stringify({ appName: { message: localizedName } }),
+        );
+
+        const buildResult = await build({
+          sourceDir,
+          artifactsDir: tmpDir.path(),
+        });
+        assert.equal(
+          path.basename(buildResult.extensionPath),
+          `${expectedName}-1.0.zip`,
+        );
+      }));
+  }
+
   it('sanitizes characters in extension name in filename from template', () => {
     return withTempDir((tmpDir) =>
       build({
