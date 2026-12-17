@@ -19,10 +19,15 @@ const log = createLogger(import.meta.url);
 
 export const defaultAsyncFsReadFile = fsPromises.readFile;
 
+const JWT_REFRESH_LEEWAY_MS = 15 * 1000;
+const MAX_POLL_INTERVAL_MS = 30000;
+
 export class JwtApiAuth {
   #apiKey;
   #apiSecret;
   #apiJwtExpiresIn;
+  #cachedToken = null;
+  #cachedTokenExpiresAtMs = 0;
 
   constructor({
     apiKey,
@@ -48,8 +53,17 @@ export class JwtApiAuth {
   }
 
   async getAuthHeader() {
-    const authToken = await this.signJWT();
-    return `JWT ${authToken}`;
+    const now = Date.now();
+    const leewayMs = Math.min(
+      JWT_REFRESH_LEEWAY_MS,
+      (this.#apiJwtExpiresIn * 1000) / 2,
+    );
+    if (!this.#cachedToken || now >= this.#cachedTokenExpiresAtMs - leewayMs) {
+      const authToken = await this.signJWT();
+      this.#cachedToken = authToken;
+      this.#cachedTokenExpiresAtMs = now + this.#apiJwtExpiresIn * 1000;
+    }
+    return `JWT ${this.#cachedToken}`;
   }
 }
 
@@ -142,9 +156,13 @@ export default class Client {
     editUrl = null,
   ) {
     let checkTimeout;
+    let settled = false;
+    let nextCheckInterval = checkInterval;
+    const maxCheckInterval = Math.max(checkInterval, MAX_POLL_INTERVAL_MS);
 
     return new Promise((resolve, reject) => {
       const abortTimeout = setTimeout(() => {
+        settled = true;
         clearTimeout(checkTimeout);
 
         let errorMessage = `${context}: timeout exceeded.`;
@@ -163,18 +181,29 @@ export default class Client {
             undefined,
             'Getting details failed',
           );
+          if (settled) {
+            return;
+          }
 
           const success = successFunc(responseData);
           if (success) {
+            settled = true;
             clearTimeout(abortTimeout);
             resolve(success);
           } else {
-            // Still in progress, so wait for a while and try again.
-            checkTimeout = setTimeout(pollStatus, checkInterval);
+            // Still in progress, wait with exponential backoff and try again.
+            checkTimeout = setTimeout(pollStatus, nextCheckInterval);
+            nextCheckInterval = Math.min(
+              nextCheckInterval * 2,
+              maxCheckInterval,
+            );
           }
         } catch (err) {
-          clearTimeout(abortTimeout);
-          reject(err);
+          if (!settled) {
+            settled = true;
+            clearTimeout(abortTimeout);
+            reject(err);
+          }
         }
       };
 
