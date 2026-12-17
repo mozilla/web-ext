@@ -30,6 +30,13 @@ export function applyConfigToArgv({
       );
     }
 
+    if (configObject[option] === null) {
+      throw new UsageError(
+        `The config file at ${configFileName} specified ` +
+          `a null value for "${option}"`,
+      );
+    }
+
     // A config option cannot be a sub-command config
     // object if it is an array.
     if (

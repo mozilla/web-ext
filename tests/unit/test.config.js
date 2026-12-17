@@ -739,6 +739,50 @@ describe('config', () => {
       );
     });
 
+    it('throws an error when a sub-command section is null', () => {
+      const params = makeArgv({
+        userCmd: ['sign'],
+        command: 'sign',
+        commandOpt: {
+          'api-url': {
+            requiresArg: true,
+            type: 'string',
+            demandOption: false,
+          },
+        },
+      });
+      assert.throws(
+        () => {
+          applyConf({ ...params, configObject: { sign: null } });
+        },
+        UsageError,
+        'The config file at some/path/to/config.mjs ' +
+          'specified a null value for "sign"',
+      );
+    });
+
+    it('throws an error when an option value is null', () => {
+      const params = makeArgv({
+        userCmd: ['sign'],
+        command: 'sign',
+        commandOpt: {
+          'api-url': {
+            requiresArg: true,
+            type: 'string',
+            demandOption: false,
+          },
+        },
+      });
+      assert.throws(
+        () => {
+          applyConf({ ...params, configObject: { sign: { apiUrl: null } } });
+        },
+        UsageError,
+        'The config file at some/path/to/config.mjs ' +
+          'specified a null value for "apiUrl"',
+      );
+    });
+
     it('throws an error when the option is invalid', () => {
       const params = makeArgv({
         userCmd: ['sign'],
