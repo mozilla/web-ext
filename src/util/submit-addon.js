@@ -19,6 +19,18 @@ const log = createLogger(import.meta.url);
 
 export const defaultAsyncFsReadFile = fsPromises.readFile;
 
+// Appended to 400 errors from listed submissions, which are usually caused by
+// missing or invalid metadata (e.g. no license for listed versions).
+export const SUBMISSION_ERROR_HINT =
+  'The add-on metadata may be missing a required field or contain an invalid value. ' +
+  'Pass metadata with --amo-metadata, see ' +
+  'https://mozilla.github.io/addons-server/topics/api/addons.html#version-create ' +
+  'and https://extensionworkshop.com/documentation/develop/getting-started-with-web-ext/#sign-and-submit-for-publication';
+
+export function getSubmissionErrorHint(channel) {
+  return channel === 'listed' ? SUBMISSION_ERROR_HINT : undefined;
+}
+
 export class JwtApiAuth {
   #apiKey;
   #apiSecret;
@@ -209,7 +221,7 @@ export default class Client {
     );
   }
 
-  async doNewAddonSubmit(uuid, metaDataJson) {
+  async doNewAddonSubmit(uuid, metaDataJson, channel) {
     const url = new URL('addon/', this.apiUrl);
     const jsonData = {
       ...metaDataJson,
@@ -220,10 +232,11 @@ export default class Client {
       'POST',
       JSON.stringify(jsonData),
       'Submission failed (1)',
+      getSubmissionErrorHint(channel),
     );
   }
 
-  doNewAddonOrVersionSubmit(addonId, uuid, metaDataJson) {
+  doNewAddonOrVersionSubmit(addonId, uuid, metaDataJson, channel) {
     const url = new URL(`addon/${addonId}/`, this.apiUrl);
     const jsonData = {
       ...metaDataJson,
@@ -234,6 +247,7 @@ export default class Client {
       'PUT',
       JSON.stringify(jsonData),
       'Submission failed (2)',
+      getSubmissionErrorHint(channel),
     );
   }
 
@@ -311,7 +325,13 @@ export default class Client {
     );
   }
 
-  async fetchJson(url, method = 'GET', body, errorMsg = 'Bad Request') {
+  async fetchJson(
+    url,
+    method = 'GET',
+    body,
+    errorMsg = 'Bad Request',
+    errorHint,
+  ) {
     const response = await this.fetch(url, method, body);
     if (response.status < 200 || response.status >= 500) {
       throw new Error(
@@ -325,6 +345,7 @@ export default class Client {
         [
           `${errorMsg}: ${response.statusText || response.status}`,
           JSON.stringify(data, null, 2),
+          ...(errorHint && response.status === 400 ? [errorHint] : []),
         ].join('\n'),
       );
     }
@@ -447,12 +468,13 @@ export default class Client {
     savedIdPath,
     metaDataJson,
     patchData,
+    channel,
     saveIdToFileFunc = saveIdToFile,
   ) {
     const {
       guid: addonId,
       version: { id: newVersionId, edit_url: editUrl },
-    } = await this.doNewAddonSubmit(uploadUuid, metaDataJson);
+    } = await this.doNewAddonSubmit(uploadUuid, metaDataJson, channel);
 
     await saveIdToFileFunc(savedIdPath, addonId);
     log.info(`Generated extension ID: ${addonId}.`);
@@ -462,10 +484,15 @@ export default class Client {
     return this.doAfterSubmit(addonId, newVersionId, editUrl, patchData);
   }
 
-  async putVersion(uploadUuid, addonId, metaDataJson, patchData) {
+  async putVersion(uploadUuid, addonId, metaDataJson, patchData, channel) {
     const {
       version: { id: newVersionId, edit_url: editUrl },
-    } = await this.doNewAddonOrVersionSubmit(addonId, uploadUuid, metaDataJson);
+    } = await this.doNewAddonOrVersionSubmit(
+      addonId,
+      uploadUuid,
+      metaDataJson,
+      channel,
+    );
 
     return this.doAfterSubmit(addonId, newVersionId, editUrl, patchData);
   }
@@ -544,10 +571,11 @@ export async function signAddon({
       savedIdPath,
       metaDataJson,
       patchData,
+      channel,
     );
   }
 
-  return client.putVersion(uploadUuid, id, metaDataJson, patchData);
+  return client.putVersion(uploadUuid, id, metaDataJson, patchData, channel);
 }
 
 export async function saveIdToFile(filePath, id) {
