@@ -22,7 +22,7 @@ jobs:
     steps:
       # Ideally, we'd also update the link pointing to our process docs in the
       # README.md file when this version changes.
-      - uses: mozilla/addons/.github/actions/release@c2dc2fd5862487f41add188a13243c2e71fdaa42 # 1.3
+      - uses: mozilla/addons/.github/actions/release@e0e5853c54afc892c998b0bea07d3bca881b7b6d # 1.4
         with:
           repo: ${{ github.repository }}
           sha: ${{ github.event.pull_request.merge_commit_sha }}
