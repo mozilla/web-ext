@@ -27,7 +27,7 @@ export const isSubPath = (src, target) => {
   if (relate === '..') {
     return false;
   }
-  return !relate.startsWith(`..${path.sep}`);
+  return !relate.startsWith(`..${path.sep}`) && !path.isAbsolute(relate);
 };
 
 // FileFilter types and implementation.

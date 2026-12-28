@@ -157,6 +157,8 @@ describe('util/file-filter', () => {
       assert.equal(isSubPath('/firstroot', '/secondroot'), false);
       assert.equal(isSubPath('/src', '/src/.dir'), true);
       assert.equal(isSubPath('/src', '/src/..dir'), true);
+      // On Windows there is no relative path between two drives.
+      assert.equal(isSubPath('C:\\src', 'D:\\artifacts'), false);
     });
   });
 
