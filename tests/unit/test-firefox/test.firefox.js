@@ -466,6 +466,37 @@ describe('firefox', () => {
       });
     });
 
+    it('accepts a marked profile directory without reading profiles.ini', () =>
+      withTempDir(async (tmpDir) => {
+        const profilesDirPath = tmpDir.path();
+        const FakeProfileFinder = createFakeProfileFinder(profilesDirPath);
+        const profileDir = path.join(profilesDirPath, 'web-ext-profile');
+        await fs.mkdir(profileDir);
+        await fs.writeFile(
+          path.join(profileDir, firefox.RUN_MARKER_FILENAME),
+          firefox.RUN_MARKER_CONTENT,
+        );
+        await createFakeProfilesIni(profilesDirPath, [
+          { Name: 'default', Path: profileDir, IsRelative: 0, Default: 1 },
+        ]);
+
+        const fsStat = sinon.spy((filePath) => {
+          if (path.basename(filePath) === 'profiles.ini') {
+            return Promise.reject(new Error('EPERM'));
+          }
+          return fs.stat(filePath);
+        });
+
+        const isDefault = await firefox.isDefaultProfile(
+          profileDir,
+          FakeProfileFinder,
+          fsStat,
+        );
+
+        assert.equal(isDefault, false, 'Marked profile is not default');
+        sinon.assert.neverCalledWith(fsStat, sinon.match(/profiles\.ini$/));
+      }));
+
     it('rejects on any unexpected error while looking for profiles.ini', async () => {
       return withTempDir(async (tmpDir) => {
         const profilesDirPath = tmpDir.path();
@@ -635,6 +666,20 @@ describe('firefox', () => {
             sinon.assert.called(configureThisProfile);
             sinon.assert.calledWith(configureThisProfile, profile);
           });
+      }));
+
+    it('marks the profile directory as a development profile', () =>
+      withBaseProfile(async (baseProfile) => {
+        await firefox.useProfile(baseProfile.path(), {
+          configureThisProfile: (profile) => Promise.resolve(profile),
+          isFirefoxDefaultProfile: () => Promise.resolve(false),
+        });
+
+        const marker = await fs.readFile(
+          path.join(baseProfile.path(), firefox.RUN_MARKER_FILENAME),
+          'utf8',
+        );
+        assert.equal(marker, firefox.RUN_MARKER_CONTENT);
       }));
   });
 
