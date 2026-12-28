@@ -25,6 +25,11 @@ export const defaultFirefoxEnv = {
   NS_TRACE_MALLOC_DISABLE_STACKS: '1',
 };
 
+export const RUN_MARKER_FILENAME = '.web-ext-run-marker';
+export const RUN_MARKER_CONTENT =
+  'web-ext created this file to recognize this directory as a development profile.\n' +
+  'See https://github.com/mozilla/web-ext/issues/3934\n';
+
 /*
  * Runs Firefox with the given profile object and resolves a promise on exit.
  */
@@ -137,6 +142,17 @@ export async function isDefaultProfile(
 ) {
   if (DEFAULT_PROFILES_NAMES.includes(profilePathOrName)) {
     return true;
+  }
+
+  // A profile directory marked by web-ext is a development profile; do not read
+  // the user's profiles.ini for it (it may be unreadable, e.g. EPERM on macOS).
+  if (await isDirectory(profilePathOrName)) {
+    try {
+      await fsStat(path.join(profilePathOrName, RUN_MARKER_FILENAME));
+      return false;
+    } catch {
+      // No marker file; check profiles.ini below.
+    }
   }
 
   const baseProfileDir = ProfileFinder.locateUserDirectory();
@@ -292,6 +308,11 @@ export async function useProfile(
       );
     }
   }
+
+  await fs.writeFile(
+    path.join(destinationDirectory, RUN_MARKER_FILENAME),
+    RUN_MARKER_CONTENT,
+  );
 
   const profile = new FirefoxProfile({ destinationDirectory });
   return await configureThisProfile(profile, { app, customPrefs });

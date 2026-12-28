@@ -15,6 +15,10 @@ import {
   resetMockModules,
 } from '../helpers.js';
 import { createLogger } from '../../../src/util/logger.js';
+import {
+  RUN_MARKER_CONTENT,
+  RUN_MARKER_FILENAME,
+} from '../../../src/firefox/index.js';
 
 const log = createLogger(import.meta.url);
 // Fake result for client.installTemporaryAddon().then(installResult => ...)
@@ -384,11 +388,13 @@ describe('run', () => {
   describe('profile-create-new option', () => {
     beforeEach(() => {
       sinon.stub(fs, 'mkdir');
+      sinon.stub(fs, 'writeFile');
       sinon.stub(nodeFs, 'existsSync');
     });
 
     afterEach(() => {
       fs.mkdir.restore();
+      fs.writeFile.restore();
       nodeFs.existsSync.restore();
     });
 
@@ -404,6 +410,16 @@ describe('run', () => {
         sinon.assert.notCalled(fs.mkdir);
       } else {
         sinon.assert.calledWith(fs.mkdir, fakeProfile);
+      }
+
+      if (expectProfileExists || runParams.target === 'chromium') {
+        sinon.assert.notCalled(fs.writeFile);
+      } else {
+        sinon.assert.calledOnceWithExactly(
+          fs.writeFile,
+          path.join(fakeProfile, RUN_MARKER_FILENAME),
+          RUN_MARKER_CONTENT,
+        );
       }
 
       if (runParams.target === 'chromium') {

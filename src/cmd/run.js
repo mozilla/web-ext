@@ -4,6 +4,7 @@ import nodeFs from 'fs';
 
 import defaultBuildExtension from './build.js';
 import * as defaultFirefoxApp from '../firefox/index.js';
+import { RUN_MARKER_CONTENT, RUN_MARKER_FILENAME } from '../firefox/index.js';
 import { connectWithMaxRetries as defaultFirefoxClient } from '../firefox/remote.js';
 import { createLogger } from '../util/logger.js';
 import defaultGetValidatedManifest from '../util/manifest.js';
@@ -105,6 +106,14 @@ export default async function run(
     } else {
       log.info(`Profile directory not found. Creating directory ${profileDir}`);
       await fs.mkdir(profileDir);
+      if (firefoxProfile) {
+        // Mark a directory created by web-ext as a development profile, so future
+        // runs do not need to read the user's profiles.ini (#3934).
+        await fs.writeFile(
+          path.join(profileDir, RUN_MARKER_FILENAME),
+          RUN_MARKER_CONTENT,
+        );
+      }
     }
   }
 
