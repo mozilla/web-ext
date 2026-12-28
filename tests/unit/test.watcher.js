@@ -228,6 +228,17 @@ describe('watcher', () => {
       sinon.assert.notCalled(onChange);
     });
 
+    it('proxies changes to files whose name starts like the artifacts dir', () => {
+      const onChange = sinon.spy(() => {});
+      proxyFileChanges({
+        ...defaults,
+        filePath: '/some/builder.js',
+        artifactsDir: '/some/build',
+        onChange,
+      });
+      sinon.assert.called(onChange);
+    });
+
     it('provides a callback for ignoring files', () => {
       function shouldWatchFile(filePath) {
         if (filePath === '/somewhere/freaky') {

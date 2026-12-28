@@ -5,6 +5,7 @@ import Watchpack from 'watchpack';
 import debounce from 'debounce';
 
 import { UsageError } from './errors.js';
+import { isSubPath } from './util/file-filter.js';
 import { createLogger } from './util/logger.js';
 
 const log = createLogger(import.meta.url);
@@ -95,7 +96,7 @@ export function proxyFileChanges({
   filePath,
   shouldWatchFile,
 }) {
-  if (filePath.indexOf(artifactsDir) === 0 || !shouldWatchFile(filePath)) {
+  if (isSubPath(artifactsDir, filePath) || !shouldWatchFile(filePath)) {
     log.debug(`Ignoring change to: ${filePath}`);
   } else {
     log.debug(`Changed: ${filePath}`);
