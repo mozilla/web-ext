@@ -57,4 +57,26 @@ describe('util.TempDir', () => {
 
     sinon.assert.calledOnce(tmp._removeTempDir);
   });
+
+  it('preserves the original error when removing the directory fails', async () => {
+    const tmp = new TempDir();
+    await tmp.create();
+    const originalError = new Error('simulated error');
+    const removeStub = sinon
+      .stub(tmp, 'remove')
+      .rejects(new Error('EBUSY: resource busy or locked'));
+
+    try {
+      let caughtError;
+      try {
+        await tmp.errorHandler()(originalError);
+      } catch (error) {
+        caughtError = error;
+      }
+      assert.strictEqual(caughtError, originalError);
+    } finally {
+      removeStub.restore();
+      await tmp.remove();
+    }
+  });
 });

@@ -103,7 +103,15 @@ export class TempDir {
    */
   errorHandler() {
     return async (error) => {
-      await this.remove();
+      try {
+        await this.remove();
+      } catch (removeError) {
+        // Cleanup can fail on Windows (EBUSY) while child processes still use
+        // the directory. Do not hide the original error behind cleanup.
+        log.debug(
+          `Failed to remove temporary directory ${this.path()}: ${removeError.message}`,
+        );
+      }
       throw error;
     };
   }
