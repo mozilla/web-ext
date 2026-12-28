@@ -111,7 +111,7 @@
     "prettyjson": "1.2.5",
     "shelljs": "0.10.0",
     "sinon": "22.1.0",
-    "testdouble": "4.0.0",
+    "testdouble": "4.1.0",
     "yauzl": "2.10.0"
   },
   "author": "Kumar McMillan",
