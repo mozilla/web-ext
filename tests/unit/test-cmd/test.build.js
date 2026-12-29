@@ -459,12 +459,11 @@ describe('build', () => {
         });
     }));
 
-  it('throws errors when rebuilding in source watcher', () =>
-    withTempDir((tmpDir) => {
-      var packageResult = Promise.resolve({});
-      const packageCreator = sinon.spy(() => packageResult);
+  it('keeps rebuilding in source watcher after an error', () =>
+    withTempDir(async (tmpDir) => {
+      const packageCreator = sinon.stub().resolves({});
       const onSourceChange = sinon.spy(() => {});
-      return build(
+      await build(
         {
           sourceDir: fixturePath('minimal-web-ext'),
           artifactsDir: tmpDir.path(),
@@ -475,26 +474,17 @@ describe('build', () => {
           onSourceChange,
           packageCreator,
         },
-      )
-        .then(() => {
-          sinon.assert.called(onSourceChange);
-          sinon.assert.calledOnce(packageCreator);
-          const { onChange } = onSourceChange.firstCall.args[0];
-          packageResult = Promise.reject(
-            new Error(
-              'Simulate an error on the second call to packageCreator()',
-            ),
-          );
-          // Invoke the stub packageCreator() again which should throw an error
-          return onChange();
-        })
-        .then(makeSureItFails())
-        .catch((error) => {
-          assert.include(
-            error.message,
-            'Simulate an error on the second call to packageCreator()',
-          );
-        });
+      );
+      sinon.assert.calledOnce(packageCreator);
+
+      const { onChange } = onSourceChange.firstCall.args[0];
+      packageCreator.onSecondCall().rejects(new Error('Simulated error'));
+      const rebuilt = { extensionPath: 'rebuilt.zip' };
+      packageCreator.onThirdCall().resolves(rebuilt);
+
+      // The watcher ignores the returned promise, so it must not reject.
+      await onChange();
+      assert.equal(await onChange(), rebuilt);
     }));
 
   it('raises an UsageError if zip file exists', () => {

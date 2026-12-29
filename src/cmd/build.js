@@ -240,9 +240,9 @@ export default async function build(
       sourceDir,
       artifactsDir,
       onChange: () => {
+        // The watcher does not handle errors, so rethrowing would end the process.
         return createPackage().catch((error) => {
           log.error(error.stack);
-          throw error;
         });
       },
       shouldWatchFile: (...args) => fileFilter.wantFile(...args),
