@@ -176,9 +176,6 @@ export class Program {
     if (argv.configDiscovery != null) {
       argv.noConfigDiscovery = !argv.configDiscovery;
     }
-    if (argv.reload != null) {
-      argv.noReload = !argv.reload;
-    }
 
     // Yargs doesn't accept --no-input as a valid option if there isn't a
     // --input option defined to be negated, to fix that the --input is
@@ -317,6 +314,11 @@ export class Program {
           configObject,
           options: this.options,
         });
+      }
+
+      // The run command reads noReload, but config files set reload.
+      if (adjustedArgv.reload != null) {
+        adjustedArgv.noReload = !adjustedArgv.reload;
       }
 
       if (adjustedArgv.verbose) {

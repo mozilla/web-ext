@@ -689,6 +689,33 @@ describe('program.main', () => {
     assert.equal(options.selfHosted, configObject.lint.selfHosted);
   });
 
+  it('disables reloading when run.reload is false in the config', async () => {
+    const fakeCommands = fake(commands, { run: () => Promise.resolve() });
+    await execProgram(['run', '--config', 'web-ext-config.mjs'], {
+      commands: fakeCommands,
+      runOptions: {
+        loadJSConfigFile: async () => ({ run: { reload: false } }),
+      },
+    });
+
+    sinon.assert.calledWithMatch(fakeCommands.run, { noReload: true });
+  });
+
+  it('prefers --no-reload over run.reload in the config', async () => {
+    const fakeCommands = fake(commands, { run: () => Promise.resolve() });
+    await execProgram(
+      ['run', '--no-reload', '--config', 'web-ext-config.mjs'],
+      {
+        commands: fakeCommands,
+        runOptions: {
+          loadJSConfigFile: async () => ({ run: { reload: true } }),
+        },
+      },
+    );
+
+    sinon.assert.calledWithMatch(fakeCommands.run, { noReload: true });
+  });
+
   it('discovers config files', async () => {
     const fakeCommands = fake(commands, {
       lint: () => Promise.resolve(),
