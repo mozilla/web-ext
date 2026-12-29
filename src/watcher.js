@@ -1,4 +1,4 @@
-import { existsSync, lstatSync } from 'fs';
+import { lstatSync } from 'fs';
 import path from 'path';
 
 import Watchpack from 'watchpack';
@@ -36,10 +36,8 @@ export default function onSourceChange({
     immediate: false,
   });
 
-  // --watch-file takes precedence over ignores by shouldWatchFile.
-  const explicitlyWatchedFiles = new Set(
-    (watchFile || []).map((file) => path.resolve(file)),
-  );
+  // Only explicitly listed files bypass shouldWatchFile, not directory contents.
+  const explicitlyWatchedFiles = new Set();
 
   watcher.on('change', (filePath) => {
     proxyFileChanges({
@@ -60,13 +58,19 @@ export default function onSourceChange({
 
   if (watchFile) {
     for (const filePath of watchFile) {
-      if (existsSync(filePath) && !lstatSync(filePath).isFile()) {
+      const stat = lstatSync(filePath, { throwIfNoEntry: false });
+      if (stat?.isDirectory()) {
+        watchedDirs.push(path.resolve(filePath));
+      } else if (!stat || stat.isFile()) {
+        // A build process may not have created the file yet.
+        watchedFiles.push(filePath);
+        explicitlyWatchedFiles.add(path.resolve(filePath));
+      } else {
         throw new UsageError(
-          'Invalid --watch-file value: ' + `"${filePath}" is not a file.`,
+          'Invalid --watch-file value: ' +
+            `"${filePath}" is not a file or directory.`,
         );
       }
-
-      watchedFiles.push(filePath);
     }
   } else {
     watchedDirs.push(sourceDir);

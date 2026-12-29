@@ -12,7 +12,6 @@ import {
 } from '../../src/watcher.js';
 import { createFileFilter } from '../../src/util/file-filter.js';
 import { withTempDir } from '../../src/util/temp-dir.js';
-import { makeSureItFails } from './helpers.js';
 
 describe('watcher', () => {
   // Watchpack watch initial scan is asynchronous and there is no public "ready" event,
@@ -67,6 +66,7 @@ describe('watcher', () => {
         resolveChange();
       });
 
+      await fs.mkdir(path.dirname(someFile), { recursive: true });
       await fs.writeFile(someFile, '<contents>');
       const watcher = onSourceChange({
         sourceDir: tmpDir.path(),
@@ -185,19 +185,43 @@ describe('watcher', () => {
       assert.equal(watchedFilePath, path.join(tmpDirPath, 'bar.txt'));
     });
 
-    it('throws error if a non-file is passed into --watch-file', () => {
-      return watchChange({
-        watchFile: ['/'],
-        touchedFile: 'foo.txt',
-      })
-        .then(makeSureItFails())
-        .catch((error) => {
-          assert.match(
-            error.message,
-            /Invalid --watch-file value: .+ is not a file./,
-          );
+    it('watches a directory alongside an individual file', async () => {
+      const { onChange, watchedFilePath, watchedDirPath, tmpDirPath } =
+        await watchChange({
+          watchFile: ['build', 'ready.txt'],
+          touchedFile: 'build/bundle.js',
         });
+
+      sinon.assert.calledOnce(onChange);
+      assert.equal(watchedDirPath, path.join(tmpDirPath, 'build'));
+      assert.equal(watchedFilePath, path.join(tmpDirPath, 'ready.txt'));
     });
+
+    it('still filters ignored files inside watched directories', async () => {
+      const { onChange } = await watchChange({
+        watchFile: ['build'],
+        touchedFile: 'build/output.zip',
+        createShouldWatchFile: (sourceDir) => {
+          const fileFilter = createFileFilter({ sourceDir });
+          return (file) => fileFilter.wantFile(file);
+        },
+      });
+
+      sinon.assert.notCalled(onChange);
+    });
+
+    it('rejects a symbolic link passed to --watch-file', () =>
+      withTempDir(async (tmpDir) => {
+        const link = path.join(tmpDir.path(), 'link');
+        const target = path.join(tmpDir.path(), 'target');
+        await fs.mkdir(target);
+        await fs.symlink(target, link, 'junction');
+
+        assert.throws(
+          () => onSourceChange({ watchFile: [link], onChange: () => {} }),
+          /Invalid --watch-file value: .+ is not a file or directory/,
+        );
+      }));
   });
 
   describe('proxyFileChanges', () => {
