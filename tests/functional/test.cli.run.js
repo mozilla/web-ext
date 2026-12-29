@@ -91,7 +91,7 @@ describe('web-ext run', () => {
       }),
   );
 
-  it('should not accept: --watch-file <directory>', () =>
+  it('accepts: --watch-file <directory>', () =>
     withTempAddonDir({ addonPath: minimalAddonPath }, (srcDir) => {
       const argv = [
         'run',
@@ -110,9 +110,15 @@ describe('web-ext run', () => {
         },
       };
 
-      return execWebExt(argv, spawnOptions).waitForExit.then(({ stderr }) => {
-        assert.match(stderr, /Invalid --watch-file value: .+ is not a file./);
-      });
+      return execWebExt(argv, spawnOptions).waitForExit.then(
+        ({ exitCode, stdout, stderr }) => {
+          assert.equal(exitCode, 0, stderr);
+          assert.include(
+            stdout,
+            'The extension will reload if any source file changes',
+          );
+        },
+      );
     }));
 
   it('should not accept: --target INVALIDTARGET', async () => {
