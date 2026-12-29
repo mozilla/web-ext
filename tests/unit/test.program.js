@@ -701,6 +701,21 @@ describe('program.main', () => {
     sinon.assert.calledWithMatch(fakeCommands.run, { noReload: true });
   });
 
+  it('prefers --reload over run.reload in the config', async () => {
+    const fakeCommands = fake(commands, { run: () => Promise.resolve() });
+    await execProgram(['run', '--reload', '--config', 'web-ext-config.mjs'], {
+      commands: fakeCommands,
+      runOptions: {
+        loadJSConfigFile: async () => ({ run: { reload: false } }),
+      },
+    });
+
+    sinon.assert.calledWithMatch(fakeCommands.run, {
+      reload: true,
+      noReload: false,
+    });
+  });
+
   it('prefers --no-reload over run.reload in the config', async () => {
     const fakeCommands = fake(commands, { run: () => Promise.resolve() });
     await execProgram(

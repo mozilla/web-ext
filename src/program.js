@@ -318,6 +318,11 @@ export class Program {
 
       // The run command reads noReload, but config files set reload.
       if (adjustedArgv.reload != null) {
+        // Explicit --reload equals the default, so comparing values alone
+        // cannot distinguish it from an omitted flag.
+        if (!this.yargs.parsed.defaulted.reload) {
+          adjustedArgv.reload = argv.reload;
+        }
         adjustedArgv.noReload = !adjustedArgv.reload;
       }
 
